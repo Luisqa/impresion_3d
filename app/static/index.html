@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foto3D Tapete — Fotos a Impresión 3D</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">3D</div>
+      <div>
+        <h1>Foto3D Tapete</h1>
+        <p>Reconstrucción 3D escalada en milímetros desde fotos sobre tapete en cm</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-demo" class="btn btn-secondary" title="Carga 12 vistas sintéticas sobre tapete de 1 cm">
+        Cargar ejemplo (12 vistas)
+      </button>
+      <label class="btn btn-primary file-label">
+        + Subir fotos
+        <input id="file-input" type="file" accept="image/*" multiple hidden />
+      </label>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Panel izquierdo: lista de vistas y dimensiones del tapete -->
+    <aside class="sidebar">
+      <section class="card">
+        <h2>Referencia del tapete (cm)</h2>
+        <p class="hint">
+          Elige un rectángulo fijo en la cuadrícula del tapete (ej. 14 × 14 cm) alrededor del objeto y marca siempre las mismas 4 esquinas en el mismo orden.
+        </p>
+        <div class="grid-2">
+          <label class="field">
+            <span>Ancho (cm)</span>
+            <input id="mat-width-cm" type="number" min="2" max="200" step="0.5" value="14" />
+          </label>
+          <label class="field">
+            <span>Alto (cm)</span>
+            <input id="mat-height-cm" type="number" min="2" max="200" step="0.5" value="14" />
+          </label>
+        </div>
+        <button id="btn-apply-dims-all" class="btn btn-ghost btn-sm full-width">
+          Aplicar medidas a todas las vistas
+        </button>
+      </section>
+
+      <section class="card views-card">
+        <div class="card-head">
+          <h2>Vistas (<span id="views-count">0</span>)</h2>
+          <span id="calibrated-count" class="pill pill-muted">0 calibradas</span>
+        </div>
+        <div id="views-list" class="views-list">
+          <div class="empty-list">
+            Sube entre 6 y 24 fotos tomadas alrededor del objeto o carga el ejemplo de prueba.
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Área central -->
+    <section class="workspace">
+      <div class="tabs-bar">
+        <div class="tabs">
+          <button class="tab active" data-tab="tab-edit">1. Calibrar tapete y silueta</button>
+          <button class="tab" data-tab="tab-3d">2. Modelo 3D y descarga</button>
+        </div>
+        <div id="status-banner" class="status-banner">Listo</div>
+      </div>
+
+      <!-- TAB 1: Calibración y segmentación -->
+      <div id="tab-edit" class="tab-panel active">
+        <div class="toolbar">
+          <div class="tool-group">
+            <button class="tool-btn active" data-tool="corners" title="Arrastra las 4 esquinas del rectángulo en cm">
+              Esquinas tapete (1-4)
+            </button>
+            <button class="tool-btn" data-tool="brush-fg" title="Marca partes que SÍ pertenecen al objeto">
+              + Pincel objeto
+            </button>
+            <button class="tool-btn" data-tool="brush-bg" title="Marca fondo o sombras que NO pertenecen al objeto">
+              - Pincel fondo
+            </button>
+          </div>
+
+          <div class="tool-group">
+            <label class="check">
+              <input id="chk-snap" type="checkbox" checked />
+              Auto-ajuste a cruce 1 cm
+            </label>
+            <label class="check">
+              <input id="chk-show-grid" type="checkbox" checked />
+              Cuadrícula 1 cm
+            </label>
+            <label class="check">
+              <input id="chk-show-mask" type="checkbox" checked />
+              Silueta
+            </label>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="edit-canvas"></canvas>
+          <div id="canvas-empty" class="canvas-empty">
+            <h3>Sube tus fotos para empezar</h3>
+            <p>Coloca el objeto sobre un tapete dividido en centímetros y haz fotos desde varios ángulos alrededor.</p>
+          </div>
+        </div>
+
+        <div class="subbar">
+          <div class="subbar-group">
+            <label class="inline-field">
+              <span>Modo máscara:</span>
+              <select id="seg-mode">
+                <option value="auto">Auto (Tapete + GrabCut)</option>
+                <option value="chroma">Croma del tapete (rápido)</option>
+              </select>
+            </label>
+            <label class="inline-field">
+              <span>Sensibilidad:</span>
+              <input id="seg-sens" type="range" min="0.1" max="0.9" step="0.05" value="0.5" />
+              <span id="seg-sens-val">0.50</span>
+            </label>
+            <button id="btn-resegment" class="btn btn-secondary btn-sm">Recalcular máscara</button>
+            <button id="btn-clear-strokes" class="btn btn-ghost btn-sm">Limpiar trazos</button>
+          </div>
+          <div id="view-metrics" class="view-metrics">
+            Selecciona una vista
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Vista 3D y Exportación -->
+      <div id="tab-3d" class="tab-panel">
+        <div class="recon-layout">
+          <div class="viewer-col">
+            <div class="viewer-toolbar">
+              <div class="tool-group">
+                <button id="btn-reconstruct" class="btn btn-primary">
+                  Generar Modelo 3D
+                </button>
+                <label class="inline-field">
+                  <span>Calidad:</span>
+                  <select id="recon-res">
+                    <option value="120">Rápida (120)</option>
+                    <option value="160" selected>Estándar (160)</option>
+                    <option value="220">Alta (220)</option>
+                  </select>
+                </label>
+                <label class="inline-field">
+                  <span>Tolerancia vistas:</span>
+                  <select id="recon-tol">
+                    <option value="0" selected>0 (estricto)</option>
+                    <option value="1">1 vista</option>
+                    <option value="2">2 vistas</option>
+                  </select>
+                </label>
+                <label class="check">
+                  <input id="chk-flatten" type="checkbox" checked />
+                  Base plana Z=0
+                </label>
+              </div>
+              <div class="tool-group">
+                <button id="btn-3d-reset" class="btn btn-ghost btn-sm">Centrar cámara</button>
+                <button id="btn-3d-wire" class="btn btn-ghost btn-sm">Malla</button>
+                <button id="btn-3d-spin" class="btn btn-ghost btn-sm">Girar</button>
+              </div>
+            </div>
+            <div class="viewer-wrap">
+              <canvas id="viewer-canvas"></canvas>
+              <div id="viewer-hint" class="viewer-hint">
+                Arrastra para rotar · Rueda para zoom · Clic derecho para desplazar · Base de impresión en cuadrícula de 1 cm
+              </div>
+            </div>
+          </div>
+
+          <div class="export-col">
+            <div class="card">
+              <h2>Medidas reales y estado</h2>
+              <div id="mesh-stats" class="stats-grid">
+                <div class="stat-empty">
+                  Pulsa <strong>Generar Modelo 3D</strong> para reconstruir la malla sólida escalada en milímetros.
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>Descargar para impresora 3D</h2>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Nombre del archivo</span>
+                  <input id="export-name" type="text" value="objeto_3d" />
+                </label>
+                <label class="field">
+                  <span>Escala (1.0 = 1:1 mm)</span>
+                  <input id="export-scale" type="number" min="0.05" max="20" step="0.05" value="1.0" />
+                </label>
+              </div>
+
+              <div class="download-buttons">
+                <button class="btn btn-primary full-width dl-btn" data-fmt="3mf" disabled>
+                  Descargar .3MF (Recomendado · mm)
+                </button>
+                <button class="btn btn-secondary full-width dl-btn" data-fmt="stl" disabled>
+                  Descargar .STL (Binario universal)
+                </button>
+                <button class="btn btn-secondary full-width dl-btn" data-fmt="obj" disabled>
+                  Descargar .OBJ (Malla estándar)
+                </button>
+                <div class="grid-2">
+                  <button class="btn btn-ghost btn-sm dl-btn" data-fmt="stl_ascii" disabled>
+                    .STL (ASCII)
+                  </button>
+                  <button class="btn btn-ghost btn-sm dl-btn" data-fmt="ply" disabled>
+                    .PLY
+                  </button>
+                </div>
+              </div>
+              <p class="hint">
+                Los archivos .3MF y .STL están calibrados directamente en milímetros según la cuadrícula en centímetros del tapete, listos para PrusaSlicer, Bambu Studio, OrcaSlicer o Cura.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/viewer3d.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
